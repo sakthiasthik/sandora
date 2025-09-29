@@ -1,16 +1,36 @@
+// // #ifndef MAX7219_LED_H
+// // #define MAX7219_LED_H
+
+// // void max7219_init(void);
+// // void max7219_display_hourglass(void);
+// // void max7219_animate_hourglass_sand(int delay_ms);
+
+// // #endif
+
+
+// #ifndef MAX7219_LED_H
+// #define MAX7219_LED_H
+
+// void max7219_init(void);
+// void max7219_hourglass_sand_animation(int delay_ms);
+
+// #endif
+
+
+
+
+
+
+
+
 #ifndef MAX7219_LED_H
 #define MAX7219_LED_H
 
-#include <stdint.h>
+#include <stdbool.h>
 
-// SPI pins (can be overridden)
-#define MAX7219_MOSI_PIN 6
-#define MAX7219_CLK_PIN 4
-#define MAX7219_CS_PIN 7
-
-// Public functions
 void max7219_init(void);
-void max7219_draw(const uint8_t *pattern);
-void max7219_heartbeat_animation(void);
+void max7219_clear(void);
+void max7219_set_pixel(int x, int y, bool on);
+void max7219_update(void);
 
 #endif // MAX7219_LED_H

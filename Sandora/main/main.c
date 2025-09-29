@@ -1,36 +1,26 @@
-// // // #include <stdio.h>
+// // // // #include "freertos/FreeRTOS.h"
+// // // // #include "freertos/task.h"
+// // // // #include "max7219_led.h"
+
+// // // // void app_main(void) {
+// // // //     max7219_init();
+// // // //     max7219_display_hourglass();
+
+// // // //     while (1) {
+// // // //         vTaskDelay(pdMS_TO_TICKS(1000)); // Just keep running
+// // // //     }
+// // // // }
+
+
 // // // #include "freertos/FreeRTOS.h"
 // // // #include "freertos/task.h"
-// // // #include "driver/gpio.h"
+// // // #include "max7219_led.h"
 
-// // // // Define the GPIO pin for the LED
-// // // #define LED_GPIO GPIO_NUM_2
+// // // void app_main(void) {
+// // //     max7219_init();
 
-// // // void app_main(void)
-// // // {
-// // //     // Print start-up message
-// // //     printf("Starting LED blink application on ESP32-C3...\n");
-
-// // //     // Reset and configure the GPIO pin
-// // //     gpio_reset_pin(LED_GPIO);
-// // //     gpio_set_direction(LED_GPIO, GPIO_MODE_OUTPUT);
-// // //     printf("Configured GPIO %d as output.\n", LED_GPIO);
-
-// // //     int led_state = 0;
-
-// // //     while (1)
-// // //     {
-// // //         // Toggle LED state
-// // //         led_state = !led_state;
-
-// // //         // Set GPIO level
-// // //         gpio_set_level(LED_GPIO, led_state);
-
-// // //         // Print debug message
-// // //         printf("LED is now %s\n", led_state ? "ON" : "OFF");
-
-// // //         // Delay 500 milliseconds
-// // //         vTaskDelay(pdMS_TO_TICKS(500));
+// // //     while (1) {
+// // //         max7219_animate_hourglass_sand(300); // 300ms delay between animation steps
 // // //     }
 // // // }
 
@@ -38,8 +28,18 @@
 
 
 
+// // #include "freertos/FreeRTOS.h"
+// // #include "freertos/task.h"
+// // #include "max7219_led.h"
 
+// // void app_main(void) {
+// //     max7219_init();
 
+// //     while (1) {
+// //         max7219_hourglass_sand_animation(200);
+// //         vTaskDelay(pdMS_TO_TICKS(1000)); // Pause 1 second before repeating
+// //     }
+// // }
 
 
 
@@ -49,268 +49,88 @@
 
 
 // #include <stdio.h>
-// #include "driver/spi_master.h"
-// #include "driver/gpio.h"
+// #include <stdbool.h>
 // #include "freertos/FreeRTOS.h"
 // #include "freertos/task.h"
+// #include "max7219_led.h"
 
-// #define SPI_MOSI_PIN 6
-// #define SPI_CLK_PIN 4
-// #define SPI_CS_PIN 7
+// #define MATRIX_WIDTH 8
+// #define NUM_MATRICES 2
+// #define DISPLAY_WIDTH (MATRIX_WIDTH * NUM_MATRICES)
+// #define DISPLAY_HEIGHT 8
 
-// static spi_device_handle_t spi;
+// static bool matrix_buffer[DISPLAY_WIDTH][DISPLAY_HEIGHT];
 
-// // MAX7219 Register Addresses
-// #define MAX7219_REG_NOOP        0x00
-// #define MAX7219_REG_DIGIT0      0x01
-// #define MAX7219_REG_DIGIT1      0x02
-// #define MAX7219_REG_DIGIT2      0x03
-// #define MAX7219_REG_DIGIT3      0x04
-// #define MAX7219_REG_DIGIT4      0x05
-// #define MAX7219_REG_DIGIT5      0x06
-// #define MAX7219_REG_DIGIT6      0x07
-// #define MAX7219_REG_DIGIT7      0x08
-// #define MAX7219_REG_DECODEMODE  0x09
-// #define MAX7219_REG_INTENSITY   0x0A
-// #define MAX7219_REG_SCANLIMIT   0x0B
-// #define MAX7219_REG_SHUTDOWN    0x0C
-// #define MAX7219_REG_DISPLAYTEST 0x0F
-
-// // Send two bytes to MAX7219 (register and data)
-// void max7219_send(uint8_t reg, uint8_t data)
-// {
-//     uint8_t tx_data[2] = { reg, data };
-//     spi_transaction_t t = {
-//         .length = 16, // 16 bits
-//         .tx_buffer = tx_data
-//     };
-//     spi_device_transmit(spi, &t);
+// static void set_pixel_buffer(int x, int y, bool on) {
+//     if (x < 0 || x >= DISPLAY_WIDTH || y < 0 || y >= DISPLAY_HEIGHT) return;
+//     matrix_buffer[x][y] = on;
 // }
 
-// void max7219_draw(const uint8_t *pattern)
-// {
-//     for (int row = 0; row < 8; row++) {
-//         max7219_send(row + 1, pattern[row]);
-//     }
+// static bool get_pixel_buffer(int x, int y) {
+//     if (x < 0 || x >= DISPLAY_WIDTH || y < 0 || y >= DISPLAY_HEIGHT) return false;
+//     return matrix_buffer[x][y];
 // }
 
-// // Initialize MAX7219
-// void max7219_init()
-// {
-//     max7219_send(MAX7219_REG_SCANLIMIT, 0x07);    // Display all 8 digits
-//     max7219_send(MAX7219_REG_DECODEMODE, 0x00);    // No decode for 8x8 LED
-//     max7219_send(MAX7219_REG_SHUTDOWN, 0x01);      // Exit shutdown mode
-//     max7219_send(MAX7219_REG_DISPLAYTEST, 0x00);   // Disable display test
-//     max7219_send(MAX7219_REG_INTENSITY, 0x08);     // Medium brightness
-//     // Clear display
-//     for (int i = 1; i <= 8; i++) {
-//         max7219_send(i, 0x00);
-//     }
-// }
-
-// // Example: draw a smiley face (8 bytes)
-// const uint8_t smiley[8] = {
-//     0b00111100,
-//     0b01000010,
-//     0b10100101,
-//     0b10000001,
-//     0b10100101,
-//     0b10011001,
-//     0b01000010,
-//     0b00111100
-// };
-
-// void draw_heart()
-// {
-//     const uint8_t heart_pattern[8] = {
-//         0b00100100,
-//         0b01111110,
-//         0b11111111,
-//         0b11111111,
-//         0b01111110,
-//         0b00111100,
-//         0b00011000,
-//         0b00000000
-//     };
-
-//     for (int i = 0; i < 8; i++) {
-//         max7219_send(i + 1, heart_pattern[i]);
-//     }
-// }
-
-// void heartbeat_animation()
-// {
-//     const uint8_t heart_pattern_small[8] = {
-//         0b00000000,
-//         0b00100100,
-//         0b01111110,
-//         0b01111110,
-//         0b00111100,
-//         0b00011000,
-//         0b00000000,
-//         0b00000000
-//     };
-
-//     const uint8_t heart_pattern_big[8] = {
-//         0b00100100,
-//         0b01111110,
-//         0b11111111,
-//         0b11111111,
-//         0b01111110,
-//         0b00111100,
-//         0b00011000,
-//         0b00000000
-//     };
-
-//     for (int i = 0; i < 3; i++) {
-//         // Small heart (beat in)
-//         for (int row = 0; row < 8; row++) {
-//             max7219_send(row + 1, heart_pattern_small[row]);
+// static void fill_left_matrix() {
+//     for (int y = 0; y < DISPLAY_HEIGHT; y++) {
+//         for (int x = 0; x < MATRIX_WIDTH; x++) {
+//             set_pixel_buffer(x, y, true);
 //         }
-//         vTaskDelay(pdMS_TO_TICKS(150));
-
-//         // Big heart (beat out)
-//         for (int row = 0; row < 8; row++) {
-//             max7219_send(row + 1, heart_pattern_big[row]);
+//     }
+//     for (int y = 0; y < DISPLAY_HEIGHT; y++) {
+//         for (int x = MATRIX_WIDTH; x < DISPLAY_WIDTH; x++) {
+//             set_pixel_buffer(x, y, false);
 //         }
-//         vTaskDelay(pdMS_TO_TICKS(150));
 //     }
 // }
 
-// const uint8_t HEART_FRAME_0[8] = {
-//     0b00000000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000
-// };
-
-// const uint8_t HEART_FRAME_1[8] = {
-//     0b00000000,
-//     0b00000000,
-//     0b00100100,
-//     0b00100100,
-//     0b00011000,
-//     0b00000000,
-//     0b00000000,
-//     0b00000000
-// };
-
-// const uint8_t HEART_FRAME_2[8] = {
-//     0b00000000,
-//     0b00100100,
-//     0b01111110,
-//     0b01111110,
-//     0b00111100,
-//     0b00011000,
-//     0b00000000,
-//     0b00000000
-// };
-
-// const uint8_t HEART_FRAME_3[8] = {
-//     0b00100100,
-//     0b01111110,
-//     0b11111111,
-//     0b11111111,
-//     0b01111110,
-//     0b00111100,
-//     0b00011000,
-//     0b00000000
-// };
-
-// void heartbeat_animation_full()
-// {
-//     const uint8_t *frames[] = {
-//         HEART_FRAME_0,
-//         HEART_FRAME_1,
-//         HEART_FRAME_2,
-//         HEART_FRAME_3,
-//         HEART_FRAME_2,
-//         HEART_FRAME_1,
-//         HEART_FRAME_0
-//     };
-
-//     const int frame_count = sizeof(frames) / sizeof(frames[0]);
-
-//     for (int i = 0; i < frame_count; i++) {
-//         max7219_draw(frames[i]);
-//         vTaskDelay(pdMS_TO_TICKS(120));
+// static void update_sand() {
+//     for (int y = DISPLAY_HEIGHT - 2; y >= 0; y--) {
+//         for (int x = 0; x < DISPLAY_WIDTH; x++) {
+//             if (get_pixel_buffer(x, y)) {
+//                 // Try down-right
+//                 if (!get_pixel_buffer(x + 1, y + 1)) {
+//                     set_pixel_buffer(x, y, false);
+//                     set_pixel_buffer(x + 1, y + 1, true);
+//                 }
+//                 // Try straight down
+//                 else if (!get_pixel_buffer(x, y + 1)) {
+//                     set_pixel_buffer(x, y, false);
+//                     set_pixel_buffer(x, y + 1, true);
+//                 }
+//                 // Try down-left
+//                 else if (!get_pixel_buffer(x - 1, y + 1)) {
+//                     set_pixel_buffer(x, y, false);
+//                     set_pixel_buffer(x - 1, y + 1, true);
+//                 }
+//             }
+//         }
 //     }
 // }
 
+// static void refresh_display() {
+//     max7219_clear();
+//     for (int y = 0; y < DISPLAY_HEIGHT; y++) {
+//         for (int x = 0; x < DISPLAY_WIDTH; x++) {
+//             max7219_set_pixel(x, y, matrix_buffer[x][y]);
+//         }
+//     }
+//     max7219_update();
+// }
 
-
-
-// // void max7219_draw(const uint8_t *data)
-// // {
-// //     for (int i = 0; i < 8; i++) {
-// //         max7219_send(i + 1, data[i]);
-// //     }
-// // }
-
-
-
-// void app_main()
+// void app_main(void)
 // {
-//     // SPI bus configuration
-//     spi_bus_config_t buscfg = {
-//         .mosi_io_num = SPI_MOSI_PIN,
-//         .miso_io_num = -1,
-//         .sclk_io_num = SPI_CLK_PIN,
-//         .quadwp_io_num = -1,
-//         .quadhd_io_num = -1,
-//     };
-//     spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO);
-
-//     // SPI device interface configuration
-//     spi_device_interface_config_t devcfg = {
-//         .clock_speed_hz = 10000000,           // 10 MHz
-//         .mode = 0,                             // SPI mode 0
-//         .spics_io_num = SPI_CS_PIN,           // CS pin
-//         .queue_size = 1,
-//     };
-
-//     // Attach MAX7219 to the SPI bus
-//     spi_bus_add_device(SPI2_HOST, &devcfg, &spi);
-
-//     // Initialize MAX7219
 //     max7219_init();
 
-//     // // while (1) {
-//     // //     max7219_draw(smiley);  // Draw pattern
-//     // //     vTaskDelay(pdMS_TO_TICKS(1000));
-
-//     // //     // Clear display
-//     // //     for (int i = 1; i <= 8; i++) {
-//     // //         max7219_send(i, 0x00);
-//     // //     }
-//     // //     vTaskDelay(pdMS_TO_TICKS(1000));
-//     // // }
-
-//     //     while (1) {
-//     //     heartbeat_animation();
-//     //     vTaskDelay(pdMS_TO_TICKS(1000));
-//     // }
-
+//     fill_left_matrix();
+//     refresh_display();
 
 //     while (1) {
-//         heartbeat_animation_full();
-//         vTaskDelay(pdMS_TO_TICKS(600)); // Pause between heartbeats
+//         update_sand();
+//         refresh_display();
+//         vTaskDelay(pdMS_TO_TICKS(150));
 //     }
-
 // }
-
-
-
-
-
-
-
-
-
 
 
 
@@ -319,53 +139,317 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <time.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "max7219_led.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+
 #include "mpu6050.h"
+#include "max7219.h"
 
+#define ACC_THRESHOLD_LOW   -25
+#define ACC_THRESHOLD_HIGH   25
 
-static const char *TAG = "APP";
+#define MODE_HOURGLASS   0
+#define MODE_SETMINUTES  1
+#define MODE_SETHOURS    2
 
-void app_main()
+static const char *TAG = "Hourglass";
+
+static int mode = MODE_HOURGLASS;
+static uint8_t delayHours = 0;
+static uint8_t delayMinutes = 1;
+
+static int gravity = 0;  // will be one of 0, 90, 180, 270
+
+// buffer for two devices: device 0, device 1
+// we consider MATRIX_A = device 1, MATRIX_B = device 0
+#define MATRIX_A 1
+#define MATRIX_B 0
+
+// Rotation offset (if needed)
+#define ROTATION_OFFSET 90
+
+// Function prototypes
+void fill_device(uint8_t dev, int maxcount);
+bool move_particle_on_device(uint8_t dev, uint8_t x, uint8_t y);
+bool update_matrix(void);
+bool drop_particle(void);
+void reset_time(void);
+int get_gravity(void);
+uint8_t get_top_matrix(void);
+uint8_t get_bottom_matrix(void);
+int count_particles(uint8_t dev);
+void alarm_action(void);
+
+// Delay between particle drops in seconds
+long getDelayDrop(void)
 {
-    max7219_init();
-    while (1) 
-    {
-        max7219_heartbeat_animation();
-        vTaskDelay(pdMS_TO_TICKS(600));
+    return (long)delayMinutes + (long)delayHours * 60;
+}
+
+// Helpers:
+
+static void get_down(uint8_t x, uint8_t y, uint8_t *nx, uint8_t *ny)
+{
+    *nx = x - 1;
+    *ny = y + 1;
+}
+
+static void get_left(uint8_t x, uint8_t y, uint8_t *nx, uint8_t *ny)
+{
+    *nx = x - 1;
+    *ny = y;
+}
+
+static void get_right(uint8_t x, uint8_t y, uint8_t *nx, uint8_t *ny)
+{
+    *nx = x;
+    *ny = y + 1;
+}
+
+static bool can_go_left(uint8_t dev, uint8_t x, uint8_t y)
+{
+    if (x == 0) return false;
+    return !max7219_get_led(dev, x-1, y);
+}
+
+static bool can_go_right(uint8_t dev, uint8_t x, uint8_t y)
+{
+    if (y == 7) return false;
+    return !max7219_get_led(dev, x, y+1);
+}
+
+static bool can_go_down(uint8_t dev, uint8_t x, uint8_t y)
+{
+    if (y == 7 || x == 0) return false;
+    if (!can_go_left(dev, x, y)) return false;
+    if (!can_go_right(dev, x, y)) return false;
+    uint8_t nx, ny;
+    get_down(x,y,&nx,&ny);
+    return !max7219_get_led(dev, nx, ny);
+}
+
+static void go_down(uint8_t dev, uint8_t x, uint8_t y)
+{
+    max7219_set_led(dev, x, y, false);
+    uint8_t nx, ny;
+    get_down(x,y, &nx, &ny);
+    max7219_set_led(dev, nx, ny, true);
+}
+
+static void go_left(uint8_t dev, uint8_t x, uint8_t y)
+{
+    max7219_set_led(dev, x, y, false);
+    uint8_t nx, ny;
+    get_left(x,y, &nx, &ny);
+    max7219_set_led(dev, nx, ny, true);
+}
+
+static void go_right(uint8_t dev, uint8_t x, uint8_t y)
+{
+    max7219_set_led(dev, x, y, false);
+    uint8_t nx, ny;
+    get_right(x,y, &nx, &ny);
+    max7219_set_led(dev, nx, ny, true);
+}
+
+int count_particles(uint8_t dev)
+{
+    int c = 0;
+    for (uint8_t y = 0; y < 8; y++) {
+        for (uint8_t x = 0; x < 8; x++) {
+            if (max7219_get_led(dev, x, y)) c++;
+        }
+    }
+    return c;
+}
+
+void fill_device(uint8_t dev, int maxcount)
+{
+    // fill from top‑left slices as per Arduino code
+    int n = 8;
+    int count = 0;
+    for (int slice = 0; slice < 2*n - 1; slice++) {
+        int z = (slice < n) ? 0 : slice - n + 1;
+        for (int j = z; j <= slice - z; j++) {
+            int y = 7 - j;
+            int x = slice - j;
+            count++;
+            bool on = (count <= maxcount);
+            max7219_set_led(dev, x, y, on);
+        }
+    }
+}
+
+bool move_particle_on_device(uint8_t dev, uint8_t x, uint8_t y)
+{
+    if (!max7219_get_led(dev, x, y)) {
+        return false;
+    }
+    bool cl = can_go_left(dev, x, y);
+    bool cr = can_go_right(dev, x, y);
+
+    if (!cl && !cr) {
+        return false;
     }
 
-        ESP_ERROR_CHECK(mpu6050_init());
+    bool cd = can_go_down(dev, x, y);
 
-    mpu6050_data_t data;
+    if (cd) {
+        go_down(dev, x, y);
+    } else if (cl && !cr) {
+        go_left(dev, x, y);
+    } else if (cr && !cl) {
+        go_right(dev, x, y);
+    } else {
+        // both possible
+        if (rand() & 1) go_left(dev, x, y);
+        else go_right(dev, x, y);
+    }
+    return true;
+}
 
-    // while (1) {
-    //             max7219_heartbeat_animation();
-    //     vTaskDelay(pdMS_TO_TICKS(600));
-    //     if (mpu6050_read_sensor(&data) == ESP_OK) 
-    //     {
-    //         // ESP_LOGI(TAG,
-    //         //          "Accel [X: %d Y: %d Z: %d] | Gyro [X: %d Y: %d Z: %d] | Temp Raw: %d",
-    //         //          data.accel_x, data.accel_y, data.accel_z,
-    //         //          data.gyro_x, data.gyro_y, data.gyro_z,
-    //         //          data.temperature_raw);
+bool update_matrix(void)
+{
+    bool somethingMoved = false;
+    int n = 8;
+    for (int slice = 0; slice < 2*n - 1; slice++) {
+        bool direction = (rand() & 1);
+        int z = (slice < n) ? 0 : slice - n + 1;
+        for (int j = z; j <= slice - z; j++) {
+            uint8_t y, x;
+            if (direction) {
+                y = 7 - j;
+                x = slice - j;
+            } else {
+                y = 7 - (slice - j);
+                x = j;
+            }
+            if (move_particle_on_device(MATRIX_B, x, y)) somethingMoved = true;
+            if (move_particle_on_device(MATRIX_A, x, y)) somethingMoved = true;
+        }
+    }
+    return somethingMoved;
+}
 
-    //         ESP_LOGI(TAG,
-    //                 "Accel [X: %.2f g Y: %.2f g Z: %.2f g] | "
-    //                 "Gyro [X: %.2f °/s Y: %.2f °/s Z: %.2f °/s] | "
-    //                 "Temp: %.2f °C",
-    //                 data.accel_x, data.accel_y, data.accel_z,
-    //                 data.gyro_x, data.gyro_y, data.gyro_z,
-    //                 data.temperature);
+bool drop_particle(void)
+{
+    static int64_t last_drop_time = 0;
+    int64_t now_ms = esp_timer_get_time() / 1000;
+    if (now_ms - last_drop_time >= getDelayDrop() * 1000) {
+        last_drop_time = now_ms;
 
-    //     } else 
-    //     {
-    //         ESP_LOGE(TAG, "Failed to read sensor data");
-    //     }
+        // check special gravity cases
+        if (gravity == 0 || gravity == 180) {
+            bool a = max7219_get_led(MATRIX_A, 0, 0);
+            bool b = max7219_get_led(MATRIX_B, 7, 7);
+            if ((a && !b) || (!a && b)) {
+                // invert those two
+                // invert raw
+                max7219_set_led(MATRIX_A, 0, 0, !a);
+                max7219_set_led(MATRIX_B, 7, 7, !b);
+                // For sound: if you have a buzzer, you’d toggle here
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
-    //     vTaskDelay(pdMS_TO_TICKS(2000));
-    // }
+void reset_time(void)
+{
+    // clear both
+    max7219_clear(MATRIX_A);
+    max7219_clear(MATRIX_B);
+    // fill top matrix completely (60 particles)
+    fill_device(get_top_matrix(), 60);
+    // delay for drop
+    vTaskDelay(pdMS_TO_TICKS(getDelayDrop() * 1000));
+}
 
+int get_gravity(void)
+{
+    mpu6050_angles_t a;
+    if (!mpu6050_get_angles(&a)) {
+        ESP_LOGW(TAG, "Failed to get angles");
+        // fallback
+        return 90;
+    }
+    int x = (int) a.angle_x;
+    int y = (int) a.angle_y;
+
+    if (y < ACC_THRESHOLD_LOW) {
+        return 90;
+    }
+    if (x > ACC_THRESHOLD_HIGH) {
+        return 0;
+    }
+    if (y > ACC_THRESHOLD_HIGH) {
+        return 270;
+    }
+    if (x < ACC_THRESHOLD_LOW) {
+        return 180;
+    }
+    // default
+    return 90;
+}
+
+uint8_t get_top_matrix(void)
+{
+    return (get_gravity() == 90) ? MATRIX_A : MATRIX_B;
+}
+
+uint8_t get_bottom_matrix(void)
+{
+    return (get_gravity() != 90) ? MATRIX_A : MATRIX_B;
+}
+
+void alarm_action(void)
+{
+    // placeholder: you can toggle a GPIO or buzzer
+    ESP_LOGI(TAG, "ALARM: bottom matrix full ‑ everything dropped");
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "Starting hourglass app");
+
+    // initialize drivers
+    if (!mpu6050_init()) {
+        ESP_LOGE(TAG, "MPU6050 init failed");
+        while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
+    }
+    max7219_init();
+
+    // seed random generator
+    srand((unsigned) esp_timer_get_time());
+
+    // initial reset
+    reset_time();
+
+    while (1) {
+        // read gravity
+        gravity = get_gravity();
+        // Here you might adjust rotation of display if your hardware supports it
+        // For MAX7219, no hardware rotation; would have to map coordinates
+
+        if (mode == MODE_HOURGLASS) {
+            bool moved = update_matrix();
+            bool dropped = drop_particle();
+            if (!moved && !dropped && (count_particles(get_top_matrix()) == 0)) {
+                // all particles have moved
+                alarm_action();
+                // wait a bit, then reset
+                vTaskDelay(pdMS_TO_TICKS(2000));
+                reset_time();
+            }
+        }
+        // else if modes MODE_SETMINUTES or MODE_SETHOURS, you can implement logic to increment delayMinutes or delayHours via buttons/encoder
+
+        vTaskDelay(pdMS_TO_TICKS(100));  // equivalent of Arduino DELAY_FRAME
+    }
 }
