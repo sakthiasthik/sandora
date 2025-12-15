@@ -116,7 +116,7 @@ void heartbeat_animation_cyclic()
 
     const int frame_count = sizeof(frames) / sizeof(frames[0]);
     // const int bpm_values[] = {60, 70, 80, 90, 100};      //default value by ai code
-    const int bpm_values[] = {60, 70, 80, 90, 100};
+    const int bpm_values[] = {140, 158, 164};       //based on baby heart beat 
     const int bpm_count = sizeof(bpm_values) / sizeof(bpm_values[0]);
 
     int bpm_index = 0;
